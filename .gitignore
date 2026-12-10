@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js
+.next/
+out/
+build/
+
+# Env (never commit real keys)
+.env
+.env.local
+.env*.local
+
+# Logs / OS
+*.log
+.DS_Store
+
+# Test / coverage
+coverage/
