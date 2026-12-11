@@ -1,39 +1,18 @@
-Routes each prompt to the cheapest model that can handle it — and shows the savings live.
+# multi-llm-cost-router
 
-# Multi-LLM Cost Router
+Little confession: I was sending every prompt to the most expensive model, and most of my prompts didn't need it. So I built this. You tell it how hard the task is, it routes the prompt to the cheapest model that can actually handle it, streams the answer back, and shows you what you saved versus always using the flagship.
 
-A Next.js app that routes every prompt to the cheapest LLM that can handle it, streams the answer back, and shows live savings vs. always using the most expensive model.
+![How it works](docs/architecture.svg)
 
-- **Prompt + complexity selector** — you say how hard the task is (Simple / Medium / Complex / Expert).
-- **Cost-aware router** — each candidate model is scored by estimated cost per token (with a small latency penalty) and the cheapest model rated for that complexity wins.
-- **Live savings panel** — chosen model, estimated cost, what the most expensive model would have cost, and savings in $ and %.
-- **Streaming + fallback** — answers stream token-by-token; if the chosen model fails, the router falls back to the next-cheapest capable model (there's a toggle to simulate a failure and watch it happen).
-- **Session totals & history** — running cost/savings totals and a per-run history, stored in Redis when `REDIS_URL` is set, otherwise in memory.
+## What it does
 
-## How it works / architecture
+- **You pick the complexity** — Simple / Medium / Complex / Expert. No guessing, you just say how hard it is.
+- **The router scores each model** by estimated cost per token (with a small latency penalty) and the cheapest one rated for that complexity wins.
+- **Live savings panel** — which model was picked, what it cost, what the most expensive model would have cost, and the savings in $ and %.
+- **Streaming + fallback** — answers stream token by token, and if the chosen model fails, the router falls back to the next-cheapest capable one. There's a toggle to simulate a failure so you can watch that happen.
+- **Session totals & history** — running cost/savings and a per-run history, stored in Redis when `REDIS_URL` is set, otherwise in memory.
 
-```
-User prompt + complexity
-        │
-        ▼
-lib/router.ts  — filters models by capability >= complexity,
-                 scores them by estimated cost (+ latency penalty),
-                 picks the cheapest. Returns the ranking + savings.
-        │
-        ▼
-app/api/route/route.ts — tries models in ranking order:
-    • has an API key? → stream via the Vercel AI SDK (OpenAI / Anthropic)
-    • no key?         → mock provider streams plausible text (demo mode)
-    • a model fails?  → next-cheapest capable model
-  Response headers carry the routing decision (model, cost, savings);
-  the body is the streamed answer. Runs are recorded in lib/cache.ts.
-        │
-        ▼
-app/page.tsx + components/SavingsPanel.tsx — prompt form, streamed
-  answer, live savings panel, session totals + history table.
-```
-
-Models (`lib/models.ts`, public list prices per 1M tokens):
+The models and their public list prices (per 1M tokens) live in `lib/models.ts`:
 
 | Model | Capability | Input / Output |
 | --- | --- | --- |
@@ -42,57 +21,36 @@ Models (`lib/models.ts`, public list prices per 1M tokens):
 | GPT-4o | 7/10 | $2.50 / $10.00 |
 | Claude 3.5 Sonnet | 9/10 | $3.00 / $15.00 |
 
-The "most expensive model" baseline for savings is Claude 3.5 Sonnet. Token counts are estimated (~1.3 tokens/word in, expected output by complexity); costs are estimates, not metered billing.
+The savings baseline is Claude 3.5 Sonnet. Token counts are estimates (~1.3 tokens/word in, expected output by complexity) — costs are estimates, not metered billing.
 
-Key files:
-
-- `lib/models.ts` — candidate models, prices, capability, complexity levels
-- `lib/cost.ts` — token estimates, cost math, savings, USD formatting
-- `lib/router.ts` — scoring + cheapest-capable selection + fallback order
-- `lib/mock.ts` — mock provider (demo mode)
-- `lib/providers.ts` — Vercel AI SDK wrappers for OpenAI / Anthropic
-- `lib/cache.ts` — Redis-or-memory history + totals (never crashes without Redis)
-- `app/api/route/route.ts` — streaming route endpoint with fallback
-- `app/api/stats/route.ts` — session totals + history
-- `tests/` — vitest tests for router, cost math, and the mock provider
-
-## Setup
-
-Requires Node 20+.
+## Try it
 
 ```bash
-cp .env.example .env.local
-# Edit .env.local — every variable is optional (see below)
 npm install
+cp .env.example .env.local   # every variable is optional
+npm run dev                  # http://localhost:3000
 ```
 
-Environment variables:
+Pick the "simple" example and watch it route to GPT-4o mini with 95.99% savings vs. Sonnet. Then pick the "expert" example and watch it route to Sonnet with $0 saved — that's the point, it only pays for strength when the task actually needs it. Tick "Simulate first-model failure" once to see the fallback kick in.
+
+## Demo mode (no API key)
+
+With no keys set, the app runs fully in demo mode: the router still picks the cheapest capable model, but a mock provider streams a plausible answer instead of calling a real LLM. The UI says so — there's a "demo mode" badge and mock runs are labelled in the history. Add a key to `.env.local` and restart to go live; models without a key stay on the mock provider.
 
 | Variable | Required? | What it does |
 | --- | --- | --- |
 | `OPENAI_API_KEY` | No | Enables real GPT-4o mini / GPT-4o calls |
 | `ANTHROPIC_API_KEY` | No | Enables real Claude 3.5 Haiku / Sonnet calls |
-| `REDIS_URL` | No | e.g. `redis://localhost:6379` — persists routing history + totals. Without it, an in-memory store is used and the app still works. |
+| `REDIS_URL` | No | e.g. `redis://localhost:6379` — persists history + totals |
 
 No real keys are ever committed — `.env*` is gitignored and only `.env.example` (empty values) ships in the repo.
 
-## How to run
+## Tests
 
 ```bash
-npm run dev     # http://localhost:3000
-npm run build && npm start   # production
-npm test        # vitest
+npm test        # 23/23 passing — router, cost math, mock provider
 npm run typecheck
+npm run build && npm start   # production
 ```
-
-### Demo mode (no API key)
-
-With no `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` set, the app runs fully in demo mode: the router still picks the cheapest capable model, but the mock provider streams a plausible answer and simulated token/cost numbers instead of calling a real LLM. The UI shows a "demo mode — no API key, mock provider" badge, and mock runs are labelled in the history. Add one or both keys to `.env.local` and restart to get real answers — models without a key stay on the mock provider, models with a key go live.
-
-## Demo note
-
-Good 30-second demo: pick the "simple" example (complexity 2) and watch it route to GPT-4o mini with ~95%+ savings vs. Claude 3.5 Sonnet; then pick the "expert" example (complexity 9) and watch it route to Sonnet with $0 saved — the point being the router only pays for strength when the task needs it. Tick "Simulate first-model failure" once to show the fallback moving to the next-cheapest model.
-
-## License
 
 MIT — see [LICENSE](LICENSE).
