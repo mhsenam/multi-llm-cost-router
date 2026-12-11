@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 340" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="How multi-llm-cost-router works">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#7dd3fc"/>
+    </marker>
+  </defs>
+  <style>
+    .box { fill:#1f2937; stroke:#4b5563; stroke-width:1.5; }
+    .t { fill:#f3f4f6; font-size:14px; font-weight:600; }
+    .s { fill:#9ca3af; font-size:12px; }
+    .arr { stroke:#7dd3fc; stroke-width:1.5; fill:none; marker-end:url(#a); }
+  </style>
+
+  <rect class="box" x="16" y="24" width="160" height="64" rx="10"/>
+  <text class="t" x="96" y="50" text-anchor="middle">You</text>
+  <text class="s" x="96" y="70" text-anchor="middle">prompt + complexity</text>
+
+  <rect class="box" x="232" y="24" width="180" height="64" rx="10"/>
+  <text class="t" x="322" y="50" text-anchor="middle">lib/router.ts</text>
+  <text class="s" x="322" y="70" text-anchor="middle">cheapest model that</text>
+  <text class="s" x="322" y="86" text-anchor="middle">can handle it</text>
+
+  <rect class="box" x="468" y="24" width="276" height="64" rx="10"/>
+  <text class="t" x="606" y="50" text-anchor="middle">app/api/route</text>
+  <text class="s" x="606" y="70" text-anchor="middle">streams the answer back</text>
+
+  <path class="arr" d="M176 56 H232"/>
+  <path class="arr" d="M412 56 H468"/>
+
+  <path class="arr" d="M560 88 V140 H400 V176"/>
+  <path class="arr" d="M660 88 V140 H560 V176"/>
+
+  <rect class="box" x="280" y="176" width="240" height="64" rx="10"/>
+  <text class="t" x="400" y="202" text-anchor="middle">Real model (has a key)</text>
+  <text class="s" x="400" y="222" text-anchor="middle">Vercel AI SDK · OpenAI / Anthropic</text>
+
+  <rect class="box" x="540" y="176" width="204" height="64" rx="10"/>
+  <text class="t" x="642" y="202" text-anchor="middle">Mock provider</text>
+  <text class="s" x="642" y="222" text-anchor="middle">demo mode, no key needed</text>
+
+  <path class="arr" d="M400 240 V268"/>
+  <path class="arr" d="M642 240 V268 H520 V268"/>
+
+  <rect class="box" x="280" y="268" width="240" height="56" rx="10"/>
+  <text class="t" x="400" y="292" text-anchor="middle">Savings panel + history</text>
+  <text class="s" x="400" y="310" text-anchor="middle">cost · savings · totals (Redis or memory)</text>
+
+  <text class="s" x="380" y="336" text-anchor="middle">Model fails? The router falls back to the next-cheapest capable model.</text>
+</svg>
